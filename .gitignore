@@ -1,0 +1,37 @@
+
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+.vs/
+.idea/
+.gradle/
+
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+.DS_Store
+Thumbs.db
+
+# Generated project files
+*.csproj
+*.sln
+*.slnx
+*.log
+
+# Visual Studio
+.vs/
