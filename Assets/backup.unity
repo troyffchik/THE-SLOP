@@ -13730,6 +13730,9 @@ MonoBehaviour:
   player: {fileID: 1336042896}
   shift: {fileID: 1412235954}
   sound: {fileID: 1412235953}
+  openSound: {fileID: 8300000, guid: 77e0aa5fc26e4704d9410e65cda5199e, type: 3}
+  menuSound: {fileID: 8300000, guid: dd5d36794120f414f805baf7214930d6, type: 3}
+  hoverSound: {fileID: 8300000, guid: aa9db82b7b0e31c49966e650714d75f5, type: 3}
 --- !u!1 &1201220135
 GameObject:
   m_ObjectHideFlags: 0
@@ -15403,6 +15406,10 @@ PrefabInstance:
       propertyPath: screen
       value: 
       objectReference: {fileID: 1199893037}
+    - target: {fileID: 3084832284512352628, guid: f06f3412ec3312e4b8a8b249010a6a93, type: 3}
+      propertyPath: hintFont
+      value: 
+      objectReference: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
     - target: {fileID: 4474371229716647072, guid: f06f3412ec3312e4b8a8b249010a6a93, type: 3}
       propertyPath: m_Name
       value: Night Clerk
@@ -20522,7 +20529,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7177402512030881219, guid: b0cfac3eebc9cc14aab6be8839e98798, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1991525112}
   m_SourcePrefab: {fileID: 100100000, guid: b0cfac3eebc9cc14aab6be8839e98798, type: 3}
 --- !u!1 &1771822261
 GameObject:
@@ -23391,6 +23401,35 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1990987432}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1991525108 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7177402512030881219, guid: b0cfac3eebc9cc14aab6be8839e98798, type: 3}
+  m_PrefabInstance: {fileID: 1763654323}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1991525112
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1991525108}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73dd88f2298cb974ea881366c0e89e9d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheShop.ShopFixture
+  action: 5
+  description: 
+  coolerIndex: 0
+  hinge: {fileID: 0}
+  lamps: []
+  indicator: {fileID: 0}
+  diffusers: []
+  litMaterial: {fileID: 0}
+  unlitMaterial: {fileID: 0}
+  shift: {fileID: 1412235954}
+  screen: {fileID: 1199893037}
+  sound: {fileID: 1412235953}
 --- !u!1 &2004182195
 GameObject:
   m_ObjectHideFlags: 0

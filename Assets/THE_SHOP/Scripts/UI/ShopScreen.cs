@@ -1,221 +1,645 @@
+
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace TheShop
 {
     public sealed class ShopScreen : MonoBehaviour
     {
-        enum Panel { None, Pause, Register, End }
+        enum Panel { None, Pause, Register, End, Options }
+
         Panel panel;
+
         [SerializeField] ShopPlayer player;
         [SerializeField] ShiftState shift;
         [SerializeField] ShopSound sound;
+
+        [Header("UI Sounds")]
+        [SerializeField] AudioClip openSound;
+        [SerializeField] AudioClip menuSound;
+        [SerializeField] AudioClip hoverSound;
+
+        AudioSource uiAudio;
+        string hoveredButton;
+
         string notice;
         float noticeUntil;
+
         int registerStage;
-        bool countMismatch, storyPending;
-        GUIStyle title, body, small, button;
-        Texture2D dark, edge, paper, accent;
+        bool countMismatch;
+        bool storyPending;
+
+        GUIStyle title;
+        GUIStyle body;
+        GUIStyle small;
+        GUIStyle button;
+
+        Texture2D background;
+        Texture2D border;
+        Texture2D accent;
+
         public bool BlocksPlayer => panel != Panel.None;
 
         void Start()
         {
-            if (shift) shift.StoryReady += QueueStory;
+            uiAudio = gameObject.AddComponent<AudioSource>();
+            uiAudio.playOnAwake = false;
+            uiAudio.spatialBlend = 0f;
+            uiAudio.ignoreListenerPause = true;
+
+            if (shift)
+                shift.StoryReady += QueueStory;
+
             SetPanel(Panel.None);
-            Notice("WASD move   /   Mouse look   /   E interact   /   Esc pause", 9);
+
+            Notice(
+                "WASD move   /   Mouse look   /   E interact   /   Esc pause",
+                9
+            );
         }
+
         void OnDestroy()
         {
-            if (shift) shift.StoryReady -= QueueStory;
-            if (dark) Destroy(dark);
-            if (edge) Destroy(edge);
-            if (paper) Destroy(paper);
+            if (shift)
+                shift.StoryReady -= QueueStory;
+
+            Time.timeScale = 1f;
+
+            if (background) Destroy(background);
+            if (border) Destroy(border);
             if (accent) Destroy(accent);
         }
-        void QueueStory() { storyPending = true; }
+
+        void QueueStory()
+        {
+            storyPending = true;
+        }
+
         void SetPanel(Panel next)
         {
             panel = next;
-            Cursor.lockState = next == Panel.None ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = next != Panel.None;
+
+            bool paused = next != Panel.None;
+
+            Time.timeScale = paused ? 0f : 1f;
+
+            Cursor.lockState = paused
+                ? CursorLockMode.None
+                : CursorLockMode.Locked;
+
+            Cursor.visible = paused;
+
+            hoveredButton = null;
         }
-        public void Notice(string text, float duration = 3.5f) { notice = text; noticeUntil = Time.unscaledTime + duration; }
-        public void OpenRegister() { registerStage = 0; countMismatch = false; SetPanel(Panel.Register); }
-        public void PrintSummary() { if (panel == Panel.Register && registerStage == 0) registerStage = 1; }
+
+        public void Notice(string text, float duration = 3.5f)
+        {
+            notice = text;
+            noticeUntil = Time.unscaledTime + duration;
+        }
+
+        void PlayUISound(AudioClip clip)
+        {
+            if (clip == null || uiAudio == null)
+                return;
+
+            uiAudio.PlayOneShot(clip);
+        }
+
+        public void OpenRegister()
+        {
+            registerStage = 0;
+            countMismatch = false;
+            SetPanel(Panel.Register);
+        }
+
+        public void PrintSummary()
+        {
+            if (panel == Panel.Register && registerStage == 0)
+                registerStage = 1;
+        }
+
         public void VerifyCount(int cents)
         {
-            if (panel != Panel.Register || registerStage != 1) return;
+            if (panel != Panel.Register || registerStage != 1)
+                return;
+
             countMismatch = cents != 28463;
-            if (!countMismatch) registerStage = 2;
+
+            if (!countMismatch)
+                registerStage = 2;
         }
+
         public void SealRegister()
         {
-            if (panel != Panel.Register || registerStage != 2 || !shift) return;
+            if (panel != Panel.Register || registerStage != 2 || !shift)
+                return;
+
             shift.Complete(ShiftTask.Register);
+
             SetPanel(Panel.None);
+
             Notice("Register sealed. Shift total recorded.");
         }
-        float Scale => Mathf.Min(Screen.width / 1000f, Screen.height / 650f);
-        Vector2 Pointer()
-        {
-            if (Mouse.current == null || Scale <= 0) return new Vector2(-1000,-1000);
-            Vector2 p = Mouse.current.position.ReadValue();
-            return new Vector2(p.x / Scale, (Screen.height - p.y) / Scale);
-        }
-        Rect PanelRect() => new Rect(Screen.width / Scale / 2 - 190, Screen.height / Scale / 2 - 170, 380, 340);
-        static Rect At(Rect r, float y, float height) => new Rect(r.x+24,r.y+y,332,height);
+
         void Update()
         {
-            if (storyPending) { storyPending = false; SetPanel(Panel.End); }
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-            { SetPanel(panel == Panel.None ? Panel.Pause : Panel.None); return; }
-            if (panel == Panel.None || Scale <= 0 || Mouse.current == null) return;
-            Rect r=PanelRect(); Vector2 p=Pointer();
-            if (panel == Panel.Pause && Mouse.current.leftButton.isPressed)
+            if (storyPending)
             {
-                float value=Mathf.InverseLerp(r.x+24,r.x+356,p.x);
-                if (Mathf.Abs(p.y-(r.y+119))<14) player.sensitivity=Mathf.Lerp(.1f,4,value);
-                if (Mathf.Abs(p.y-(r.y+171))<14) player.fieldOfView=Mathf.Lerp(55,100,value);
+                storyPending = false;
+                SetPanel(Panel.End);
             }
-            if (!Mouse.current.leftButton.wasPressedThisFrame) return;
-            if (panel == Panel.Register)
+
+            if (Keyboard.current != null &&
+                Keyboard.current.escapeKey.wasPressedThisFrame)
             {
-                if (At(r,280,36).Contains(p)) { SetPanel(Panel.None); return; }
-                if (registerStage == 1)
+                if (panel == Panel.None)
                 {
-                    for (int i=0;i<3;i++)
-                        if (At(r,177+i*32,29).Contains(p))
-                        {
-                            VerifyCount(i == 0 ? 28463 : i == 1 ? 24863 : 28436);
-                            if (i == 0 && sound) sound.Play(ShopSound.Kind.Register,player.transform.position);
-                            return;
-                        }
-                }
-                else if (At(r,166,43).Contains(p))
-                {
-                    if (sound) sound.Play(ShopSound.Kind.Register,player.transform.position);
-                    if (registerStage == 0) PrintSummary(); else SealRegister();
-                }
-            }
-            else if (panel == Panel.End)
-            {
-                if (At(r,166,43).Contains(p)) SetPanel(Panel.None);
-                else if (At(r,219,38).Contains(p)) Restart();
-                else if (At(r,268,38).Contains(p)) Quit();
-            }
-            else
-            {
-                if (At(r,193,38).Contains(p)) SetPanel(Panel.None);
-                else if (At(r,240,38).Contains(p)) Restart();
-                else if (At(r,286,38).Contains(p)) Quit();
-            }
-        }
-        Texture2D Swatch(Color color)
-        {
-            var t=new Texture2D(1,1); t.SetPixel(0,0,color); t.Apply(); return t;
-        }
-        void Styles()
-        {
-            if (title != null) return;
-            dark=Swatch(new Color(.065f,.075f,.066f,.96f));
-            edge=Swatch(new Color(.33f,.34f,.27f,.95f));
-            paper=Swatch(new Color(.83f,.81f,.68f));
-            accent=Swatch(new Color(.72f,.55f,.29f));
-            title=new GUIStyle(GUI.skin.label) { fontSize=23, fontStyle=FontStyle.Bold };
-            title.normal.textColor=new Color(.88f,.84f,.69f);
-            body=new GUIStyle(GUI.skin.label) { fontSize=16, wordWrap=true };
-            body.normal.textColor=new Color(.85f,.83f,.72f);
-            small=new GUIStyle(body) { fontSize=12 };
-            small.normal.textColor=new Color(.72f,.71f,.59f);
-            button=new GUIStyle(body) { padding=new RectOffset(12,12,4,4), alignment=TextAnchor.MiddleLeft };
-            button.normal.textColor=Color.white;
-        }
-        void Box(Rect r)
-        {
-            GUI.DrawTexture(r,edge);
-            GUI.DrawTexture(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),dark);
-        }
-        void Button(Rect r,string text)
-        {
-            GUI.DrawTexture(r,r.Contains(Pointer()) ? accent : edge);
-            GUI.Label(r,text,button);
-        }
-        void Slider(Rect r,float value)
-        {
-            GUI.DrawTexture(new Rect(r.x,r.y+7,r.width,4),edge);
-            GUI.DrawTexture(new Rect(r.x+value*(r.width-12),r.y,12,18),accent);
-        }
-        void OnGUI()
-        {
-            Styles();
-            float scale=Scale;
-            if (scale<=0) return;
-            Matrix4x4 old=GUI.matrix;
-            GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-            float w=Screen.width/scale,h=Screen.height/scale;
-            if (panel == Panel.None)
-            {
-                GUI.DrawTexture(new Rect(w/2-2,h/2-2,4,4),paper);
-                Box(new Rect(22,22,280,104));
-                GUI.Label(new Rect(34,28,250,20),"MILLHAVEN   /   NIGHT SHIFT",small);
-                string[] labels={"Close the register","Check the coolers","Check the service door"};
-                for(int i=0;i<3;i++) GUI.Label(new Rect(34,48+i*23,265,24),
-                    (shift && shift.IsDone((ShiftTask)i) ? "[x]  " : "[ ]  ")+labels[i]+
-                    (i==1 && shift ? "  "+shift.CoolersVisited+"/3" : ""),body);
-                if(noticeUntil>Time.unscaledTime || (shift && shift.IsStoryReady))
-                {
-                    Box(new Rect(w/2-280,h-72,560,48));
-                    GUI.Label(new Rect(w/2-266,h-62,532,32),shift && shift.IsStoryReady ? "Shift secured. Awaiting the next scene." : notice,body);
-                }
-            }
-            else
-            {
-                Rect r=PanelRect(); float x=r.x,y=r.y;
-                Box(r);
-                if(panel==Panel.Register)
-                {
-                    GUI.Label(new Rect(x+24,y+18,330,32),"CASH REGISTER",title);
-                    GUI.Label(new Rect(x+24,y+57,330,28),"END OF SHIFT  /  TERMINAL 01",small);
-                    GUI.DrawTexture(At(r,91,58),edge);
-                    GUI.Label(new Rect(x+36,y+101,310,40),"TOTAL     $  284.63",title);
-                    if(registerStage==1)
-                    {
-                        GUI.Label(At(r,151,24),countMismatch ? "Count mismatch. Try again." : "Select the counted drawer total",small);
-                        string[] totals={"$ 284.63","$ 248.63","$ 284.36"};
-                        for(int i=0;i<3;i++) Button(At(r,177+i*32,29),totals[i]);
-                    }
-                    else Button(At(r,166,43),registerStage==0 ? "Print shift summary" : "Close and seal register");
-                    Button(At(r,280,36),"Return to floor");
-                }
-                else if(panel==Panel.End)
-                {
-                    GUI.Label(new Rect(x+24,y+22,332,38),"SHIFT SECURED",title);
-                    GUI.Label(At(r,72,80),"The register is sealed. The coolers and service door have been checked. The store is ready for the next scene.",body);
-                    Button(At(r,166,43),"Continue exploring");
-                    Button(At(r,219,38),"Restart episode");
-                    Button(At(r,268,38),"End session");
+                    SetPanel(Panel.Pause);
+                    PlayUISound(openSound);
                 }
                 else
                 {
-                    GUI.Label(At(r,18,32),"THE SHOP  /  PAUSED",title);
-                    GUI.Label(At(r,57,22),"CONTROL SETTINGS",small);
-                    GUI.Label(At(r,83,23),"Mouse sensitivity   "+player.sensitivity.ToString("0.0"),body);
-                    Slider(At(r,110,18),Mathf.InverseLerp(.1f,4,player.sensitivity));
-                    GUI.Label(At(r,135,23),"Field of view   "+player.fieldOfView.ToString("0"),body);
-                    Slider(At(r,162,18),Mathf.InverseLerp(55,100,player.fieldOfView));
-                    Button(At(r,193,38),"Resume shift");
-                    Button(At(r,240,38),"Restart episode");
-                    Button(At(r,286,38),"End session");
+                    SetPanel(Panel.None);
                 }
             }
-            GUI.matrix=old;
         }
-        void Restart() { var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene(); UnityEngine.SceneManagement.SceneManager.LoadScene(scene.name); }
+
+        Texture2D MakeTexture(Color color)
+        {
+            Texture2D texture = new Texture2D(1, 1);
+            texture.SetPixel(0, 0, color);
+            texture.Apply();
+            return texture;
+        }
+
+        void PrepareStyles()
+        {
+            if (title != null)
+                return;
+
+            background = MakeTexture(
+                new Color(0.055f, 0.065f, 0.055f, 0.98f)
+            );
+
+            border = MakeTexture(
+                new Color(0.30f, 0.31f, 0.24f, 1f)
+            );
+
+            accent = MakeTexture(
+                new Color(0.65f, 0.48f, 0.25f, 1f)
+            );
+
+            title = new GUIStyle(GUI.skin.label);
+            title.fontSize = 25;
+            title.fontStyle = FontStyle.Bold;
+            title.normal.textColor = new Color(0.88f, 0.83f, 0.67f);
+
+            body = new GUIStyle(GUI.skin.label);
+            body.fontSize = 16;
+            body.normal.textColor = new Color(0.82f, 0.81f, 0.70f);
+
+            small = new GUIStyle(body);
+            small.fontSize = 12;
+            small.normal.textColor = new Color(0.65f, 0.65f, 0.55f);
+
+            button = new GUIStyle(GUI.skin.button);
+            button.fontSize = 16;
+            button.alignment = TextAnchor.MiddleLeft;
+            button.padding = new RectOffset(14, 10, 5, 5);
+
+            button.normal.textColor = Color.white;
+            button.hover.textColor = new Color(1f, 0.85f, 0.55f);
+            button.active.textColor = Color.white;
+
+            button.normal.background = border;
+            button.hover.background = accent;
+            button.active.background = accent;
+        }
+
+        void DrawWindow(Rect rect)
+        {
+            GUI.DrawTexture(rect, border);
+
+            GUI.DrawTexture(
+                new Rect(
+                    rect.x + 2,
+                    rect.y + 2,
+                    rect.width - 4,
+                    rect.height - 4
+                ),
+                background
+            );
+        }
+
+        bool MenuButton(float x, float y, float width, string text)
+        {
+            Rect rect = new Rect(x, y, width, 38);
+
+            if (Event.current.type == EventType.Repaint)
+            {
+                if (rect.Contains(Event.current.mousePosition))
+                {
+                    if (hoveredButton != text)
+                    {
+                        hoveredButton = text;
+                        PlayUISound(hoverSound);
+                    }
+                }
+                else if (hoveredButton == text)
+                {
+                    hoveredButton = null;
+                }
+            }
+
+            if (GUI.Button(rect, text, button))
+            {
+                PlayUISound(menuSound);
+                return true;
+            }
+
+            return false;
+        }
+
+        void OnGUI()
+        {
+            PrepareStyles();
+
+            GUI.color = Color.white;
+
+            float scale = Mathf.Min(
+                Screen.width / 1000f,
+                Screen.height / 650f
+            );
+
+            if (scale <= 0)
+                return;
+
+            Matrix4x4 oldMatrix = GUI.matrix;
+
+            GUI.matrix = Matrix4x4.Scale(
+                new Vector3(scale, scale, 1f)
+            );
+
+            float width = Screen.width / scale;
+            float height = Screen.height / scale;
+
+            if (panel == Panel.None)
+            {
+                DrawHUD(width, height);
+            }
+            else
+            {
+                float windowWidth = panel == Panel.Pause
+                    ? width / 3f
+                    : 420f;
+
+                float windowHeight = panel == Panel.Pause
+                    ? 490f
+                    : 360f;
+
+                if (panel == Panel.Register)
+                    windowHeight = 390f;
+
+                Rect window;
+
+                if (panel == Panel.Pause)
+                {
+                    window = new Rect(
+                        0,
+                        0,
+                        windowWidth,
+                        height
+                    );
+                }
+                else
+                {
+                    window = new Rect(
+                        (width - windowWidth) / 2,
+                        (height - windowHeight) / 2,
+                        windowWidth,
+                        windowHeight
+                    );
+                }
+
+                DrawWindow(window);
+
+                float x = window.x + 28;
+                float y = window.y + 24;
+                float buttonWidth = windowWidth - 56;
+
+                if (panel == Panel.Pause)
+                    DrawPause(x, y, buttonWidth);
+
+                else if (panel == Panel.Options)
+                    DrawOptions(x, y, buttonWidth);
+
+                else if (panel == Panel.Register)
+                    DrawRegister(x, y, buttonWidth);
+
+                else if (panel == Panel.End)
+                    DrawEnd(x, y, buttonWidth);
+            }
+
+            GUI.matrix = oldMatrix;
+            GUI.color = Color.white;
+        }
+
+        void DrawHUD(float width, float height)
+        {
+            GUI.DrawTexture(
+                new Rect(width / 2 - 2, height / 2 - 2, 4, 4),
+                border
+            );
+
+            DrawWindow(new Rect(22, 22, 300, 112));
+
+            GUI.Label(
+                new Rect(36, 29, 270, 22),
+                "MILLHAVEN  /  NIGHT SHIFT",
+                small
+            );
+
+            string[] labels =
+            {
+                "Close the register",
+                "Check the coolers",
+                "Check the service door"
+            };
+
+            for (int i = 0; i < 3; i++)
+            {
+                bool completed = shift && shift.IsDone((ShiftTask)i);
+
+                string line = (completed ? "[x]  " : "[ ]  ") + labels[i];
+
+                if (i == 1 && shift)
+                    line += "  " + shift.CoolersVisited + "/3";
+
+                GUI.Label(
+                    new Rect(36, 52 + i * 23, 270, 24),
+                    line,
+                    body
+                );
+            }
+
+            if (noticeUntil > Time.unscaledTime ||
+                (shift && shift.IsStoryReady))
+            {
+                DrawWindow(
+                    new Rect(width / 2 - 280, height - 72, 560, 48)
+                );
+
+                string message = shift && shift.IsStoryReady
+                    ? "Shift secured. Awaiting the next scene."
+                    : notice;
+
+                GUI.Label(
+                    new Rect(width / 2 - 264, height - 61, 530, 30),
+                    message,
+                    body
+                );
+            }
+        }
+
+        void DrawPause(float x, float y, float buttonWidth)
+        {
+            GUI.Label(
+                new Rect(x, y, buttonWidth, 38),
+                "THE SLOP",
+                title
+            );
+
+            GUI.Label(
+                new Rect(x, y + 34, buttonWidth, 22),
+                "MILLHAVEN  /  PAUSED",
+                small
+            );
+
+            y += 78;
+
+            if (MenuButton(x, y, buttonWidth, "CONTINUE"))
+                SetPanel(Panel.None);
+
+            y += 46;
+
+            if (MenuButton(x, y, buttonWidth, "SAVE GAME"))
+                Notice("Save system is not implemented yet.");
+
+            y += 46;
+
+            if (MenuButton(x, y, buttonWidth, "LOAD GAME"))
+                Notice("Load system is not implemented yet.");
+
+            y += 46;
+
+            if (MenuButton(x, y, buttonWidth, "OPTIONS"))
+                SetPanel(Panel.Options);
+
+            y += 46;
+
+            if (MenuButton(x, y, buttonWidth, "MAIN MENU"))
+                Notice("Main menu scene has not been created yet.");
+
+            y += 46;
+
+            if (MenuButton(x, y, buttonWidth, "QUIT TO WINDOWS"))
+                Quit();
+        }
+
+        void DrawOptions(float x, float y, float buttonWidth)
+        {
+            GUI.Label(
+                new Rect(x, y, buttonWidth, 38),
+                "OPTIONS",
+                title
+            );
+
+            y += 65;
+
+            if (player)
+            {
+                GUI.Label(
+                    new Rect(x, y, buttonWidth, 25),
+                    "Mouse sensitivity: " + player.sensitivity.ToString("0.0"),
+                    body
+                );
+
+                y += 30;
+
+                player.sensitivity = GUI.HorizontalSlider(
+                    new Rect(x, y, buttonWidth, 20),
+                    player.sensitivity,
+                    0.1f,
+                    4f
+                );
+
+                y += 42;
+
+                GUI.Label(
+                    new Rect(x, y, buttonWidth, 25),
+                    "Field of view: " + player.fieldOfView.ToString("0"),
+                    body
+                );
+
+                y += 30;
+
+                player.fieldOfView = GUI.HorizontalSlider(
+                    new Rect(x, y, buttonWidth, 20),
+                    player.fieldOfView,
+                    55f,
+                    100f
+                );
+            }
+
+            y += 55;
+
+            if (MenuButton(x, y, buttonWidth, "BACK"))
+                SetPanel(Panel.Pause);
+        }
+
+        void DrawRegister(float x, float y, float buttonWidth)
+        {
+            GUI.Label(
+                new Rect(x, y, buttonWidth, 38),
+                "CASH REGISTER",
+                title
+            );
+
+            GUI.Label(
+                new Rect(x, y + 38, buttonWidth, 22),
+                "END OF SHIFT  /  TERMINAL 01",
+                small
+            );
+
+            y += 85;
+
+            GUI.Label(
+                new Rect(x, y, buttonWidth, 35),
+                "TOTAL     $ 284.63",
+                title
+            );
+
+            y += 55;
+
+            if (registerStage == 1)
+            {
+                GUI.Label(
+                    new Rect(x, y, buttonWidth, 24),
+                    countMismatch
+                        ? "Count mismatch. Try again."
+                        : "Select the counted drawer total",
+                    small
+                );
+
+                y += 32;
+
+                string[] totals =
+                {
+                    "$ 284.63",
+                    "$ 248.63",
+                    "$ 284.36"
+                };
+
+                for (int i = 0; i < totals.Length; i++)
+                {
+                    if (MenuButton(x, y, buttonWidth, totals[i]))
+                    {
+                        VerifyCount(
+                            i == 0 ? 28463 :
+                            i == 1 ? 24863 : 28436
+                        );
+
+                        if (i == 0 && sound && player)
+                            sound.Play(
+                                ShopSound.Kind.Register,
+                                player.transform.position
+                            );
+                    }
+
+                    y += 43;
+                }
+            }
+            else
+            {
+                string action = registerStage == 0
+                    ? "PRINT SHIFT SUMMARY"
+                    : "CLOSE AND SEAL REGISTER";
+
+                if (MenuButton(x, y, buttonWidth, action))
+                {
+                    if (sound && player)
+                        sound.Play(
+                            ShopSound.Kind.Register,
+                            player.transform.position
+                        );
+
+                    if (registerStage == 0)
+                        PrintSummary();
+                    else
+                        SealRegister();
+                }
+            }
+
+            y += 48;
+
+            if (MenuButton(x, y, buttonWidth, "RETURN TO FLOOR"))
+                SetPanel(Panel.None);
+        }
+
+        void DrawEnd(float x, float y, float buttonWidth)
+        {
+            GUI.Label(
+                new Rect(x, y, buttonWidth, 38),
+                "ALPHA COMPLETE",
+                title
+            );
+
+            GUI.Label(
+                new Rect(x, y + 48, buttonWidth, 25),
+                "YOU SURVIVED THE SHIFT",
+                body
+            );
+
+            GUI.Label(
+                new Rect(x, y + 82, buttonWidth, 25),
+                "All assigned tasks completed.",
+                small
+            );
+
+            y += 135;
+
+            if (MenuButton(x, y, buttonWidth, "CONTINUE EXPLORING"))
+                SetPanel(Panel.None);
+
+            y += 46;
+
+            if (MenuButton(x, y, buttonWidth, "RESTART EPISODE"))
+                Restart();
+
+            y += 46;
+
+            if (MenuButton(x, y, buttonWidth, "END SESSION"))
+                Quit();
+        }
+
+        void Restart()
+        {
+            Time.timeScale = 1f;
+
+            Scene scene = SceneManager.GetActiveScene();
+            SceneManager.LoadScene(scene.name);
+        }
+
         void Quit()
         {
+            Time.timeScale = 1f;
+
             SetPanel(Panel.None);
+
 #if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying=false;
+            UnityEditor.EditorApplication.isPlaying = false;
 #else
             Application.Quit();
 #endif
