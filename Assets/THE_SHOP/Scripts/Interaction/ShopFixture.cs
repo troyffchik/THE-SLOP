@@ -42,7 +42,7 @@ namespace TheShop
                         if (doorMotion != null) StopCoroutine(doorMotion);
                         doorMotion = StartCoroutine(Swing(closedRotation * Quaternion.Euler(0, open ? 95 : 0, 0)));
                     }
-                    Play(ShopSound.Kind.Door);
+                    Play(open ? ShopSound.Kind.DoorOpen : ShopSound.Kind.DoorClose);
                     if (action == ActionType.ServiceDoor && shift) shift.Complete(ShiftTask.ServiceDoor);
                     break;
                 case ActionType.Light:

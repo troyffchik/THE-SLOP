@@ -156,8 +156,6 @@ namespace TheShop
             if (panel == Panel.None)
             {
                 GUI.DrawTexture(new Rect(w/2-2,h/2-2,4,4),paper);
-                var target=player ? player.Target : null;
-                if (target) { Box(new Rect(w/2-105,h/2+20,210,32)); GUI.Label(new Rect(w/2-94,h/2+24,200,26),"E   /   "+target.Prompt,body); }
                 Box(new Rect(22,22,280,104));
                 GUI.Label(new Rect(34,28,250,20),"MILLHAVEN   /   NIGHT SHIFT",small);
                 string[] labels={"Close the register","Check the coolers","Check the service door"};
